@@ -42,6 +42,14 @@ npm run dev
 
 Open **http://localhost:4000**. Go to **Settings** and add your first node.
 
+By default the server binds `127.0.0.1:4000` (local machine only) and requires no password. To reach the dashboard from another device (e.g. over Tailscale), set a password — the server refuses to bind a non-loopback host without one:
+
+```bash
+HOST=0.0.0.0 DASHBOARD_PASSWORD='choose-a-strong-password' npm start
+```
+
+When `DASHBOARD_PASSWORD` is set, every route is protected by HTTP Basic auth (any username; use the password). Traffic is still plain HTTP, so use Tailscale or a TLS-terminating reverse proxy rather than exposing the port publicly. `HOST` and `PORT` (default `4000`) are configurable via environment variables.
+
 ## Adding Nodes
 
 ### Via the UI
