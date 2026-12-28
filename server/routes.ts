@@ -1,13 +1,13 @@
 import type { Express } from "express";
 import type { NodeInput, OverviewData } from "@shared/types";
-import { loadNodes, addNode, updateNode, removeNode, getNode } from "./nodes";
+import { loadNodes, addNode, updateNode, removeNode, getNode, normalizeNodeUrl } from "./nodes";
 import { fetchAllNodes, proxyGet, proxyDelete, testConnection } from "./proxy";
 
 export function registerRoutes(app: Express): void {
   // --- Node config CRUD ---
 
   app.get("/api/dashboard/nodes", (_req, res) => {
-    const nodes = loadNodes().map(({ adminPassword, adminToken, ...rest }) => rest);
+    const nodes = loadNodes().map(({ adminPassword, ...rest }) => rest);
     res.json(nodes);
   });
 
@@ -18,14 +18,21 @@ export function registerRoutes(app: Express): void {
         return res.status(400).json({ error: "name, url, and adminPassword are required" });
       }
 
+      let normalizedUrl: string;
+      try {
+        normalizedUrl = normalizeNodeUrl(input.url);
+      } catch (err: any) {
+        return res.status(400).json({ error: err.message });
+      }
+
       // Test connection first
-      const test = await testConnection(input.url.replace(/\/+$/, ""), input.adminPassword);
+      const test = await testConnection(normalizedUrl, input.adminPassword);
       if (!test.success) {
         return res.status(400).json({ error: `Connection test failed: ${test.message}` });
       }
 
-      const node = addNode(input);
-      const { adminPassword, adminToken, ...safe } = node;
+      const node = addNode({ ...input, url: normalizedUrl });
+      const { adminPassword, ...safe } = node;
       res.status(201).json(safe);
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -33,9 +40,14 @@ export function registerRoutes(app: Express): void {
   });
 
   app.put("/api/dashboard/nodes/:id", (req, res) => {
-    const updated = updateNode(req.params.id, req.body as Partial<NodeInput>);
+    let updated;
+    try {
+      updated = updateNode(req.params.id, req.body as Partial<NodeInput>);
+    } catch (err: any) {
+      return res.status(400).json({ error: err.message });
+    }
     if (!updated) return res.status(404).json({ error: "Node not found" });
-    const { adminPassword, adminToken, ...safe } = updated;
+    const { adminPassword, ...safe } = updated;
     res.json(safe);
   });
 

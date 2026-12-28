@@ -1,5 +1,5 @@
 import type { NodeConfig, NodeSummary, BrokerHealth, Analytics } from "@shared/types";
-import { updateNodeToken } from "./nodes";
+import { getNodeToken, updateNodeToken } from "./nodes";
 import { log } from "./vite";
 
 const TIMEOUT_MS = 5000;
@@ -29,7 +29,6 @@ async function authenticate(node: NodeConfig): Promise<string> {
   const data = await res.json();
   const token = data.token as string;
   updateNodeToken(node.id, token);
-  node.adminToken = token;
   return token;
 }
 
@@ -41,18 +40,16 @@ export async function proxyGet(
   const headers: Record<string, string> = {};
 
   if (requireAuth) {
-    if (!node.adminToken) {
-      await authenticate(node);
-    }
-    headers["Authorization"] = `Bearer ${node.adminToken}`;
+    const token = getNodeToken(node.id) || (await authenticate(node));
+    headers["Authorization"] = `Bearer ${token}`;
   }
 
   let res = await fetchWithTimeout(`${node.url}${path}`, { headers });
 
   // Re-authenticate on 401
   if (res.status === 401 && requireAuth) {
-    await authenticate(node);
-    headers["Authorization"] = `Bearer ${node.adminToken}`;
+    const token = await authenticate(node);
+    headers["Authorization"] = `Bearer ${token}`;
     res = await fetchWithTimeout(`${node.url}${path}`, { headers });
   }
 
@@ -71,10 +68,8 @@ export async function proxyDelete(
   const headers: Record<string, string> = {};
 
   if (requireAuth) {
-    if (!node.adminToken) {
-      await authenticate(node);
-    }
-    headers["Authorization"] = `Bearer ${node.adminToken}`;
+    const token = getNodeToken(node.id) || (await authenticate(node));
+    headers["Authorization"] = `Bearer ${token}`;
   }
 
   let res = await fetchWithTimeout(`${node.url}${path}`, {
@@ -83,8 +78,8 @@ export async function proxyDelete(
   });
 
   if (res.status === 401 && requireAuth) {
-    await authenticate(node);
-    headers["Authorization"] = `Bearer ${node.adminToken}`;
+    const token = await authenticate(node);
+    headers["Authorization"] = `Bearer ${token}`;
     res = await fetchWithTimeout(`${node.url}${path}`, {
       method: "DELETE",
       headers,
