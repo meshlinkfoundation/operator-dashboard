@@ -4,7 +4,6 @@ export interface NodeConfig {
   name: string;
   url: string;
   adminPassword: string;
-  adminToken?: string;
 }
 
 // Node config returned to the client (no passwords)
